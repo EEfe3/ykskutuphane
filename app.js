@@ -53,6 +53,8 @@ const state = {
   selectedBookId: null,
   selectedTopicId: null,
   topicStatusFilter: 'Tümü',
+  topicSortMode: false,
+  testSortMode: false,
   templateEntries: [],
   examDraftSections: {},
   examDraftStarred: false,
@@ -79,10 +81,10 @@ function cacheElements() {
     'fasikul-page-box', 'fasikul-page-percent', 'fasikul-current-page', 'fasikul-total-pages',
     'book-tests-ratio', 'book-progress-text', 'book-progress-bar',
     'book-total-correct', 'book-total-wrong', 'book-total-blank', 'book-total-net', 'book-total-questions',
-    'topics-card', 'topics-section-title', 'topics-count-subtitle', 'open-toc-import-btn',
+    'topics-card', 'topics-section-title', 'topics-count-subtitle', 'toggle-topic-sort-btn', 'open-toc-import-btn',
     'topic-status-filters', 'topic-list', 'empty-topics', 'empty-add-toc-btn',
     'tests-empty-topic', 'tests-panel', 'selected-topic-progress-label', 'selected-topic-title',
-    'topic-edit-controls', 'edit-topic-btn', 'delete-topic-btn',
+    'toggle-test-sort-btn', 'topic-edit-controls', 'edit-topic-btn', 'delete-topic-btn',
     'topic-kpi-correct', 'topic-kpi-wrong', 'topic-kpi-blank', 'topic-kpi-total', 'topic-kpi-net',
     'test-preset-chips', 'quick-add-tests-form', 'quick-test-prefix', 'quick-count-minus', 'quick-count-plus', 'quick-test-count',
     'tests-list',
@@ -101,7 +103,7 @@ function cacheElements() {
     'template-select', 'template-bulk-pattern', 'apply-bulk-pattern-btn', 'template-topic-list', 'template-summary-text', 'import-template-btn',
     'copy-ai-prompt-btn', 'paste-default-pattern', 'opt-strip-pages', 'opt-strip-numbers',
     'paste-toc-textarea', 'paste-preview-count', 'paste-preview-list', 'import-pasted-btn',
-    'manual-topic-form', 'manual-topic-title', 'manual-topic-pattern',
+    'manual-topic-form', 'manual-topic-title', 'manual-topic-pattern', 'manual-topic-position',
     'fasikul-slicer-form', 'slice-section-title', 'slice-total-pages', 'slice-step',
     'topic-edit-modal', 'topic-edit-form', 'topic-edit-title',
     'coach-modal', 'report-range', 'report-scope', 'report-summary-cards',
@@ -201,6 +203,10 @@ function openBookView(bookId, topicId = null) {
   state.selectedBookId = book.id;
   state.selectedTopicId = topicId || (book.topics?.[0]?.id || null);
   state.topicStatusFilter = 'Tümü';
+  state.topicSortMode = false;
+  state.testSortMode = false;
+  el['toggle-topic-sort-btn'].classList.remove('active-toggle');
+  el['toggle-test-sort-btn'].classList.remove('active-toggle');
   el['topic-status-filters'].querySelectorAll('.filter-chip').forEach((chip) => {
     chip.classList.toggle('active', chip.dataset.status === 'Tümü');
   });
@@ -798,11 +804,14 @@ function renderTopicList(book) {
     return;
   }
 
-  for (const topic of filtered) {
+  for (let idx = 0; idx < filtered.length; idx += 1) {
+    const topic = filtered[idx];
+    const realIndex = topics.indexOf(topic);
     const tStats = getTopicStats(topic);
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = `topic-row${topic.id === state.selectedTopicId ? ' selected' : ''}`;
+    const rowEl = document.createElement('div');
+    rowEl.setAttribute('role', 'button');
+    rowEl.tabIndex = 0;
+    rowEl.className = `topic-row${topic.id === state.selectedTopicId ? ' selected' : ''}`;
 
     const top = document.createElement('div');
     top.className = 'topic-row-top';
@@ -812,21 +821,57 @@ function renderTopicList(book) {
 
     const meta = document.createElement('div');
     meta.className = 'topic-row-meta';
-    if (tStats.starredTests > 0) {
-      const s = document.createElement('span');
-      s.className = 'small text-amber';
-      s.textContent = `⭐${tStats.starredTests}`;
-      meta.appendChild(s);
+    if (state.topicSortMode) {
+      const grp = document.createElement('div');
+      grp.className = 'reorder-group';
+
+      const upBtn = document.createElement('button');
+      upBtn.type = 'button';
+      upBtn.className = 'reorder-btn';
+      upBtn.textContent = '↑';
+      upBtn.title = 'Yukarı taşı';
+      upBtn.disabled = realIndex <= 0;
+      upBtn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        if (realIndex <= 0) return;
+        [topics[realIndex - 1], topics[realIndex]] = [topics[realIndex], topics[realIndex - 1]];
+        await saveBook(book);
+        renderTopicList(book);
+      });
+
+      const downBtn = document.createElement('button');
+      downBtn.type = 'button';
+      downBtn.className = 'reorder-btn';
+      downBtn.textContent = '↓';
+      downBtn.title = 'Aşağı taşı';
+      downBtn.disabled = realIndex >= topics.length - 1;
+      downBtn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        if (realIndex >= topics.length - 1) return;
+        [topics[realIndex], topics[realIndex + 1]] = [topics[realIndex + 1], topics[realIndex]];
+        await saveBook(book);
+        renderTopicList(book);
+      });
+
+      grp.append(upBtn, downBtn);
+      meta.appendChild(grp);
+    } else {
+      if (tStats.starredTests > 0) {
+        const s = document.createElement('span');
+        s.className = 'small text-amber';
+        s.textContent = `⭐${tStats.starredTests}`;
+        meta.appendChild(s);
+      }
+      const ratio = document.createElement('span');
+      ratio.className = 'small muted';
+      ratio.textContent = `${tStats.doneTests}/${tStats.totalTests}`;
+
+      const pill = document.createElement('span');
+      pill.className = `status-pill ${statusClassName(tStats.status)}`;
+      pill.textContent = tStats.status;
+
+      meta.append(ratio, pill);
     }
-    const ratio = document.createElement('span');
-    ratio.className = 'small muted';
-    ratio.textContent = `${tStats.doneTests}/${tStats.totalTests}`;
-
-    const pill = document.createElement('span');
-    pill.className = `status-pill ${statusClassName(tStats.status)}`;
-    pill.textContent = tStats.status;
-
-    meta.append(ratio, pill);
     top.append(title, meta);
 
     const track = document.createElement('div');
@@ -836,15 +881,22 @@ function renderTopicList(book) {
     fill.style.width = `${tStats.progress}%`;
     track.appendChild(fill);
 
-    btn.append(top, track);
-    btn.addEventListener('click', () => {
+    rowEl.append(top, track);
+    const selectThis = () => {
       state.selectedTopicId = topic.id;
       renderTopicList(book);
       renderTestsPanel(book);
       updateBookHeroAndTopicKpis(book, topic);
+    };
+    rowEl.addEventListener('click', selectThis);
+    rowEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        selectThis();
+      }
     });
 
-    el['topic-list'].appendChild(btn);
+    el['topic-list'].appendChild(rowEl);
   }
 }
 
@@ -973,7 +1025,36 @@ function renderTestsPanel(book) {
     delBtn.className = 'icon-btn danger';
     delBtn.textContent = '✕';
 
-    inputs.append(dPill, yPill, bPill, netBadge, starBtn, noteToggleBtn, delBtn);
+    if (state.testSortMode) {
+      const testIdx = tests.indexOf(test);
+      const upBtn = document.createElement('button');
+      upBtn.type = 'button';
+      upBtn.className = 'reorder-btn';
+      upBtn.textContent = '↑';
+      upBtn.disabled = testIdx <= 0;
+      upBtn.addEventListener('click', async () => {
+        if (testIdx <= 0) return;
+        [tests[testIdx - 1], tests[testIdx]] = [tests[testIdx], tests[testIdx - 1]];
+        await saveBook(book);
+        renderTestsPanel(book);
+      });
+
+      const downBtn = document.createElement('button');
+      downBtn.type = 'button';
+      downBtn.className = 'reorder-btn';
+      downBtn.textContent = '↓';
+      downBtn.disabled = testIdx >= tests.length - 1;
+      downBtn.addEventListener('click', async () => {
+        if (testIdx >= tests.length - 1) return;
+        [tests[testIdx], tests[testIdx + 1]] = [tests[testIdx + 1], tests[testIdx]];
+        await saveBook(book);
+        renderTestsPanel(book);
+      });
+
+      inputs.append(upBtn, downBtn, delBtn);
+    } else {
+      inputs.append(dPill, yPill, bPill, netBadge, starBtn, noteToggleBtn, delBtn);
+    }
     main.append(left, inputs);
 
     const noteRow = document.createElement('div');
@@ -1448,7 +1529,7 @@ function openScorecardModal(examId) {
 }
 
 /* TOC & CURRICULUM MODAL */
-async function appendTopicEntries(entries) {
+async function appendTopicEntries(entries, position = '__END__') {
   const book = getSelectedBook();
   if (!book || !entries.length) return { topicsAdded: 0, testsAdded: 0 };
 
@@ -1478,7 +1559,20 @@ async function appendTopicEntries(entries) {
   }
 
   if (topicsAdded > 0) {
-    book.topics = [...(book.topics || []), ...newTopics];
+    const current = [...(book.topics || [])];
+    if (position === '__START__') {
+      book.topics = [...newTopics, ...current];
+    } else if (position && position !== '__END__') {
+      const afterIdx = current.findIndex((t) => t.id === position);
+      if (afterIdx >= 0) {
+        current.splice(afterIdx + 1, 0, ...newTopics);
+        book.topics = current;
+      } else {
+        book.topics = [...current, ...newTopics];
+      }
+    } else {
+      book.topics = [...current, ...newTopics];
+    }
     await saveBook(book);
     if (!state.selectedTopicId) state.selectedTopicId = newTopics[0].id;
     renderBookInterior();
@@ -1581,6 +1675,19 @@ function switchTocTab(tabName) {
   document.querySelectorAll('#toc-modal .tab-panel').forEach((p) => p.classList.toggle('active', p.id === `tab-${tabName}`));
 }
 
+function populateManualPositionSelect(book) {
+  el['manual-topic-position'].innerHTML = `
+    <option value="__END__">En sona ekle</option>
+    <option value="__START__">En başa ekle</option>
+  `;
+  for (const topic of book.topics || []) {
+    const opt = document.createElement('option');
+    opt.value = topic.id;
+    opt.textContent = `Şundan sonra: ${topic.title}`;
+    el['manual-topic-position'].appendChild(opt);
+  }
+}
+
 function openTocModal() {
   const book = getSelectedBook();
   if (!book) return;
@@ -1590,6 +1697,7 @@ function openTocModal() {
   if (isFasikul && book.totalPages > 0) {
     el['slice-total-pages'].value = String(book.totalPages);
   }
+  populateManualPositionSelect(book);
   populateTemplateSelector(book);
   updatePastePreview();
   switchTocTab(isFasikul ? 'manual' : 'template');
@@ -1783,9 +1891,33 @@ function bindEvents() {
   el['fasikul-total-pages'].addEventListener('input', onFasikulPageChange);
 
   // Topics & Quick Add Tests
+  el['toggle-topic-sort-btn'].addEventListener('click', () => {
+    state.topicSortMode = !state.topicSortMode;
+    el['toggle-topic-sort-btn'].classList.toggle('active-toggle', state.topicSortMode);
+    if (state.topicSortMode && state.topicStatusFilter !== 'Tümü') {
+      state.topicStatusFilter = 'Tümü';
+      el['topic-status-filters'].querySelectorAll('.filter-chip').forEach((c) => {
+        c.classList.toggle('active', c.dataset.status === 'Tümü');
+      });
+    }
+    const book = getSelectedBook();
+    if (book) renderTopicList(book);
+  });
+
+  el['toggle-test-sort-btn'].addEventListener('click', () => {
+    state.testSortMode = !state.testSortMode;
+    el['toggle-test-sort-btn'].classList.toggle('active-toggle', state.testSortMode);
+    const book = getSelectedBook();
+    if (book) renderTestsPanel(book);
+  });
+
   el['topic-status-filters'].addEventListener('click', (e) => {
     const chip = e.target.closest('.filter-chip');
     if (!chip) return;
+    if (state.topicSortMode) {
+      state.topicSortMode = false;
+      el['toggle-topic-sort-btn'].classList.remove('active-toggle');
+    }
     state.topicStatusFilter = chip.dataset.status;
     el['topic-status-filters'].querySelectorAll('.filter-chip').forEach((c) => c.classList.toggle('active', c === chip));
     const book = getSelectedBook();
@@ -1924,10 +2056,13 @@ function bindEvents() {
     e.preventDefault();
     const title = el['manual-topic-title'].value.trim();
     const testTitles = expandPatternToTitles(el['manual-topic-pattern'].value, 4);
+    const pos = el['manual-topic-position'].value;
     if (!title) return;
-    const { topicsAdded, testsAdded } = await appendTopicEntries([{ title, testTitles }]);
+    const { topicsAdded, testsAdded } = await appendTopicEntries([{ title, testTitles }], pos);
     if (topicsAdded > 0) {
       el['manual-topic-title'].value = '';
+      const book = getSelectedBook();
+      if (book) populateManualPositionSelect(book);
       showToast(`"${title}" (${testsAdded} öğe) eklendi`);
     } else {
       showToast('Bu başlık zaten var');

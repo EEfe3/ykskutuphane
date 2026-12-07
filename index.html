@@ -304,9 +304,14 @@
                 <h3 class="section-title" id="topics-section-title">Konular</h3>
                 <p class="muted small" id="topics-count-subtitle">0 konu</p>
               </div>
-              <button type="button" class="btn btn-primary btn-sm" id="open-toc-import-btn">
-                ＋ İçindekiler / Şablon
-              </button>
+              <div class="btn-row" style="gap:6px;">
+                <button type="button" class="btn btn-secondary btn-sm" id="toggle-topic-sort-btn" title="Konu sırasını düzenle">
+                  ⇅ Sırala
+                </button>
+                <button type="button" class="btn btn-primary btn-sm" id="open-toc-import-btn">
+                  ＋ İçindekiler / Şablon
+                </button>
+              </div>
             </div>
 
             <div class="topic-filters-bar">
@@ -344,9 +349,12 @@
                 <span class="inspector-eyebrow" id="selected-topic-progress-label">0 / 0 Tamamlandı</span>
                 <h3 class="tests-panel-title" id="selected-topic-title">Bölüm</h3>
               </div>
-              <div class="book-hero-actions" id="topic-edit-controls">
-                <button type="button" class="icon-btn" id="edit-topic-btn" title="Konu adını düzenle">✎</button>
-                <button type="button" class="icon-btn danger" id="delete-topic-btn" title="Konuyu sil">🗑</button>
+              <div class="book-hero-actions">
+                <button type="button" class="btn btn-secondary btn-sm" id="toggle-test-sort-btn" title="Test sırasını düzenle">⇅ Sırala</button>
+                <div class="book-hero-actions" id="topic-edit-controls">
+                  <button type="button" class="icon-btn" id="edit-topic-btn" title="Konu adını düzenle">✎</button>
+                  <button type="button" class="icon-btn danger" id="delete-topic-btn" title="Konuyu sil">🗑</button>
+                </div>
               </div>
             </div>
 
@@ -727,7 +735,7 @@
         <div class="tab-panel" id="tab-manual">
           <form id="manual-topic-form" class="card-inset">
             <h4>Tek Konu / Bölüm + Testleri Ekle</h4>
-            <div class="form-row-2">
+            <div class="form-row-3">
               <div class="field">
                 <label for="manual-topic-title">Konu / Bölüm Adı *</label>
                 <input type="text" id="manual-topic-title" placeholder="ör. 1. Bölüm: Türev Alma" required />
@@ -735,6 +743,13 @@
               <div class="field">
                 <label for="manual-topic-pattern">Test Kalıbı veya Sayısı</label>
                 <input type="text" id="manual-topic-pattern" value="4" placeholder="ör. 4 veya Pekiştirme 2, Maraton 1" />
+              </div>
+              <div class="field">
+                <label for="manual-topic-position">Ekleneceği Konum</label>
+                <select id="manual-topic-position">
+                  <option value="__END__">En sona ekle</option>
+                  <option value="__START__">En başa ekle</option>
+                </select>
               </div>
             </div>
             <button type="submit" class="btn btn-primary">＋ Ekle</button>
