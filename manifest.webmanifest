@@ -1,0 +1,20 @@
+{
+  "name": "YKS Sanal Kütüphane",
+  "short_name": "YKS Kütüphane",
+  "description": "iPad için lokal, çevrimdışı çalışan YKS kitap içindekiler ve koç takip kütüphanesi.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#050507",
+  "theme_color": "#050507",
+  "lang": "tr",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

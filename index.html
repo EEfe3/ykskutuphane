@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="tr" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>YKS Kütüphanem — Lokal Çalışma ve Deneme Karnesi</title>
+
+  <meta name="theme-color" content="#050507" id="meta-theme-color" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="YKS Kütüphane" />
+  <meta name="description" content="iPad üzerinde lokal ve çevrimdışı çalışan YKS sanal kütüphane, fasikül, genel deneme karnesi ve koç takip uygulaması." />
+
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="apple-touch-icon" id="apple-touch-icon" href="./icons/icon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+
+  <script>
+    (function () {
+      try {
+        const savedTheme = localStorage.getItem('yks_theme') || 'dark';
+        document.documentElement.setAttribute('data-theme', savedTheme);
+        const metaTheme = document.getElementById('meta-theme-color');
+        if (metaTheme) {
+          metaTheme.setAttribute('content', savedTheme === 'light' ? '#f3f4f7' : '#050507');
+        }
+      } catch (_) {}
+
+      window.addEventListener('DOMContentLoaded', () => {
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = 180;
+          canvas.height = 180;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) return;
+          ctx.fillStyle = '#090d16';
+          ctx.fillRect(0, 0, 180, 180);
+          ctx.fillStyle = '#111827';
+          ctx.fillRect(42, 34, 96, 112);
+          ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+          ctx.lineWidth = 4;
+          ctx.strokeRect(42, 34, 96, 112);
+          ctx.fillStyle = '#22c55e';
+          ctx.fillRect(62, 60, 56, 10);
+          ctx.fillStyle = '#3b82f6';
+          ctx.fillRect(62, 84, 42, 10);
+          ctx.fillStyle = '#334155';
+          ctx.fillRect(62, 108, 56, 10);
+          ctx.beginPath();
+          ctx.arc(132, 134, 22, 0, Math.PI * 2);
+          ctx.fillStyle = '#22c55e';
+          ctx.fill();
+          ctx.strokeStyle = '#090d16';
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.moveTo(122, 134);
+          ctx.lineTo(129, 141);
+          ctx.lineTo(143, 126);
+          ctx.stroke();
+          const link = document.getElementById('apple-touch-icon');
+          if (link) link.href = canvas.toDataURL('image/png');
+        } catch (_) {}
+      });
+    })();
+  </script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- PERSISTENT TOP BAR -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand" id="topbar-brand">
+          <img src="./icons/icon.svg" alt="" class="brand-icon" />
+          <div>
+            <h1 class="brand-title">YKS Kütüphanem</h1>
+            <p class="brand-subtitle" id="offline-indicator-text">Cihazda Lokal Kayıtlı</p>
+          </div>
+        </div>
+
+        <div class="book-breadcrumb hidden" id="topbar-book-nav">
+          <button type="button" class="btn btn-secondary btn-sm" id="back-to-library-btn">
+            ← Kitaplık
+          </button>
+          <div class="breadcrumb-title-wrap">
+            <span class="tag tag-scope" id="top-book-scope">TYT</span>
+            <span class="tag tag-subject" id="top-book-subject">Matematik</span>
+            <strong id="top-book-title">Kitap Adı</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" class="btn btn-accent btn-sm" id="open-coach-report-btn">
+          📋 Koç Raporu
+        </button>
+        <button type="button" class="btn btn-secondary btn-sm backup-btn-wrap" id="open-backup-btn">
+          💾 Yedek <span class="warn-dot hidden" id="backup-warning-dot" title="7+ gündür yedek alınmadı"></span>
+        </button>
+        <button type="button" class="btn btn-secondary btn-sm" id="theme-toggle-btn">
+          ☀️ Açık Tema
+        </button>
+      </div>
+    </header>
+
+    <!-- STAGE 1: KÜTÜPHANE, GENEL DENEMELER & YILDIZLILAR -->
+    <main class="page-body" id="library-view">
+      <div class="container">
+        <section class="library-summary-grid" aria-label="Genel Özet">
+          <div class="summary-card">
+            <span class="summary-val" id="lib-stat-books">0</span>
+            <span class="summary-lbl">Kaynak · Deneme</span>
+          </div>
+          <div class="summary-card">
+            <span class="summary-val text-green" id="lib-stat-tests">0 / 0</span>
+            <span class="summary-lbl">Çözülen Test</span>
+          </div>
+          <div class="summary-card">
+            <span class="summary-val text-blue" id="lib-stat-weekly">0</span>
+            <span class="summary-lbl">Son 7 Gün Test</span>
+          </div>
+          <div class="summary-card clickable" id="lib-stat-starred-card" title="Yıldızlı testleri ve soruları aç">
+            <span class="summary-val text-amber" id="lib-stat-starred">⭐ 0</span>
+            <span class="summary-lbl">Yıldızlılar</span>
+          </div>
+        </section>
+
+        <nav class="library-nav-row" aria-label="Kütüphane Bölümleri">
+          <div class="nav-pills" id="library-tabs" role="tablist">
+            <button type="button" class="nav-pill active" data-tab="Tümü" role="tab">Tümü</button>
+            <button type="button" class="nav-pill" data-tab="TYT" role="tab">TYT</button>
+            <button type="button" class="nav-pill" data-tab="AYT" role="tab">AYT</button>
+            <button type="button" class="nav-pill" data-tab="Branş Deneme" role="tab">Branş Deneme</button>
+            <button type="button" class="nav-pill" data-tab="Genel Deneme" role="tab">📊 Genel Denemeler</button>
+            <button type="button" class="nav-pill nav-pill-star" data-tab="Yıldızlılar" role="tab">⭐ Yıldızlılar</button>
+          </div>
+        </nav>
+
+        <!-- Library Toolbar (Books) -->
+        <div class="library-toolbar" id="library-toolbar">
+          <div class="toolbar-left">
+            <input type="search" id="library-search-input" class="search-input" placeholder="Kitap, fasikül veya ders ara..." />
+            <label class="toggle-chip">
+              <input type="checkbox" id="only-active-checkbox" />
+              <span>Sadece Aktifler</span>
+            </label>
+          </div>
+          <button type="button" class="btn btn-primary" id="add-book-btn">
+            ＋ Yeni Kitap / Fasikül / Branş
+          </button>
+        </div>
+
+        <!-- Grouped Books Shelves -->
+        <div id="library-shelves"></div>
+
+        <!-- Empty Books State -->
+        <section class="card empty-box hidden" id="library-empty">
+          <div class="empty-icon">📚</div>
+          <h2>Kitaplığın Boş</h2>
+          <p class="muted">
+            Soru bankalarını, fasikülleri ve branş deneme setlerini ekleyerek iPad’inde düzenli takip kurabilirsin.
+          </p>
+          <div class="empty-actions">
+            <button type="button" class="btn btn-primary" id="empty-add-book-btn">＋ İlk Kaynağını Ekle</button>
+            <button type="button" class="btn btn-secondary" id="empty-load-sample-btn">Örnek Verileri Yükle</button>
+          </div>
+        </section>
+
+        <!-- GENEL DENEMELER VIEW -->
+        <section class="hidden" id="exams-view" aria-label="Genel Denemeler">
+          <div class="library-toolbar">
+            <div class="toolbar-left">
+              <div class="chip-group" id="exam-type-filters">
+                <button type="button" class="filter-chip active" data-filter="Tümü">Tümü</button>
+                <button type="button" class="filter-chip" data-filter="TYT">TYT (120)</button>
+                <button type="button" class="filter-chip" data-filter="AYT|Sayısal">AYT Sayısal</button>
+                <button type="button" class="filter-chip" data-filter="AYT|Eşit Ağırlık">AYT EA</button>
+                <button type="button" class="filter-chip" data-filter="AYT|Sözel">AYT Sözel</button>
+              </div>
+              <div class="chip-group" id="exam-location-filters">
+                <button type="button" class="filter-chip active" data-loc="Tümü">Ev + Dershane</button>
+                <button type="button" class="filter-chip" data-loc="Ev">Ev</button>
+                <button type="button" class="filter-chip" data-loc="Dershane">Dershane</button>
+              </div>
+            </div>
+            <button type="button" class="btn btn-primary" id="add-exam-btn">
+              ＋ Yeni Genel Deneme Gir
+            </button>
+          </div>
+
+          <!-- SVG Net Trend Chart -->
+          <div class="card trend-card">
+            <div class="trend-header">
+              <div>
+                <h3 class="section-title">Net Gelişim Grafiği</h3>
+                <div class="legend-row">
+                  <span class="legend-item"><i class="dot-ev"></i> Ev</span>
+                  <span class="legend-item"><i class="dot-dershane"></i> Dershane</span>
+                </div>
+              </div>
+              <div class="chip-group" id="trend-mode-tabs">
+                <button type="button" class="filter-chip active" data-mode="TYT">TYT Net</button>
+                <button type="button" class="filter-chip" data-mode="AYT_SAY">AYT Sayısal</button>
+                <button type="button" class="filter-chip" data-mode="AYT_EA">AYT EA</button>
+              </div>
+            </div>
+            <div id="net-trend-container"></div>
+          </div>
+
+          <div class="exams-grid" id="exams-list"></div>
+        </section>
+
+        <!-- STARRED VIEW -->
+        <section class="hidden" id="starred-view" aria-label="Yıldızlı Testler ve Sorular">
+          <div class="library-toolbar">
+            <div class="chip-group" id="starred-scope-filters">
+              <button type="button" class="filter-chip active" data-scope="Tümü">Tümü</button>
+              <button type="button" class="filter-chip" data-scope="TYT">TYT</button>
+              <button type="button" class="filter-chip" data-scope="AYT">AYT</button>
+              <button type="button" class="filter-chip" data-scope="Branş Deneme">Branş Deneme</button>
+              <button type="button" class="filter-chip" data-scope="Genel Deneme">Genel Deneme</button>
+            </div>
+            <input type="search" id="starred-search-input" class="search-input" placeholder="Test, deneme veya soru notu ara..." />
+          </div>
+          <div class="starred-list" id="starred-list"></div>
+        </section>
+      </div>
+    </main>
+
+    <!-- STAGE 2: KİTAP / FASİKÜL / BRANŞ DENEME İÇİ -->
+    <main class="page-body hidden" id="book-view">
+      <div class="book-two-col">
+        <aside class="book-col-left">
+          <section class="card book-hero-card">
+            <div class="book-hero-top">
+              <div>
+                <div class="book-badges-row">
+                  <span class="tag tag-scope" id="book-scope-badge">TYT</span>
+                  <span class="tag tag-subject" id="book-subject-badge">Matematik</span>
+                  <span class="tag tag-type hidden" id="book-type-badge">Fasikül</span>
+                  <span class="status-pill status-active" id="book-status-badge">Aktif</span>
+                </div>
+                <h2 class="book-hero-title" id="book-title-heading">Kitap Adı</h2>
+                <p class="muted small" id="book-publisher-text"></p>
+              </div>
+              <div class="book-hero-actions">
+                <button type="button" class="icon-btn" id="edit-book-btn" title="Kaynağı düzenle">✎</button>
+                <button type="button" class="icon-btn danger" id="delete-book-btn" title="Kaynağı sil">🗑</button>
+              </div>
+            </div>
+
+            <!-- Fasikül Page Progress (Shown ONLY for Fasikül) -->
+            <div class="fasikul-page-box hidden" id="fasikul-page-box">
+              <div class="progress-label-row">
+                <span class="muted small">Sayfa Takibi</span>
+                <strong class="small" id="fasikul-page-percent">%0</strong>
+              </div>
+              <div class="fasikul-page-inputs">
+                <span>Şu anki sayfa:</span>
+                <input type="number" id="fasikul-current-page" min="0" inputmode="numeric" />
+                <span>/</span>
+                <input type="number" id="fasikul-total-pages" min="0" inputmode="numeric" />
+              </div>
+            </div>
+
+            <div class="progress-block">
+              <div class="progress-label-row">
+                <span class="muted">İlerleme (<span id="book-tests-ratio">0/0 test</span>)</span>
+                <strong id="book-progress-text">%0</strong>
+              </div>
+              <div class="progress-track progress-track-lg">
+                <div class="progress-fill fill-green" id="book-progress-bar" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <div class="book-kpis">
+              <div class="kpi-item">
+                <span class="kpi-val text-green" id="book-total-correct">0</span>
+                <span class="kpi-lbl">Doğru</span>
+              </div>
+              <div class="kpi-item">
+                <span class="kpi-val text-red" id="book-total-wrong">0</span>
+                <span class="kpi-lbl">Yanlış</span>
+              </div>
+              <div class="kpi-item">
+                <span class="kpi-val text-muted" id="book-total-blank">0</span>
+                <span class="kpi-lbl">Boş</span>
+              </div>
+              <div class="kpi-item">
+                <span class="kpi-val text-blue" id="book-total-net">0</span>
+                <span class="kpi-lbl">Net</span>
+              </div>
+              <div class="kpi-item">
+                <span class="kpi-val" id="book-total-questions">0</span>
+                <span class="kpi-lbl">Toplam</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- Topics Card (Automatically hidden for Branş Deneme) -->
+          <section class="card topics-card" id="topics-card">
+            <div class="topics-header">
+              <div>
+                <h3 class="section-title" id="topics-section-title">Konular</h3>
+                <p class="muted small" id="topics-count-subtitle">0 konu</p>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" id="open-toc-import-btn">
+                ＋ İçindekiler / Şablon
+              </button>
+            </div>
+
+            <div class="topic-filters-bar">
+              <div class="chip-group" id="topic-status-filters">
+                <button type="button" class="filter-chip active" data-status="Tümü">Tümü</button>
+                <button type="button" class="filter-chip" data-status="Devam ediyor">Devam</button>
+                <button type="button" class="filter-chip" data-status="Başlanmadı">Başlanmadı</button>
+                <button type="button" class="filter-chip" data-status="Tamamlandı">Bitti</button>
+                <button type="button" class="filter-chip" data-status="Yıldızlı">⭐</button>
+              </div>
+            </div>
+
+            <div class="topic-list" id="topic-list"></div>
+
+            <div class="empty-topics hidden" id="empty-topics">
+              <p>Henüz konu veya bölüm başlığı yok.</p>
+              <button type="button" class="btn btn-secondary btn-sm" id="empty-add-toc-btn">
+                Şablonla veya Metinle Ekle
+              </button>
+            </div>
+          </section>
+        </aside>
+
+        <!-- RIGHT COLUMN: TESTS / DENEMELER LIST -->
+        <section class="book-col-right">
+          <div class="card empty-box" id="tests-empty-topic">
+            <div class="empty-icon">👈</div>
+            <h3>Soldan Bir Konu Seç</h3>
+            <p class="muted">Konuyu seçtiğinde içindeki testler burada açılır.</p>
+          </div>
+
+          <div class="card tests-panel hidden" id="tests-panel">
+            <div class="tests-panel-header">
+              <div>
+                <span class="inspector-eyebrow" id="selected-topic-progress-label">0 / 0 Tamamlandı</span>
+                <h3 class="tests-panel-title" id="selected-topic-title">Bölüm</h3>
+              </div>
+              <div class="book-hero-actions" id="topic-edit-controls">
+                <button type="button" class="icon-btn" id="edit-topic-btn" title="Konu adını düzenle">✎</button>
+                <button type="button" class="icon-btn danger" id="delete-topic-btn" title="Konuyu sil">🗑</button>
+              </div>
+            </div>
+
+            <div class="topic-kpis">
+              <div class="kpi-item">
+                <span class="kpi-val text-green" id="topic-kpi-correct">0</span>
+                <span class="kpi-lbl">Doğru</span>
+              </div>
+              <div class="kpi-item">
+                <span class="kpi-val text-red" id="topic-kpi-wrong">0</span>
+                <span class="kpi-lbl">Yanlış</span>
+              </div>
+              <div class="kpi-item">
+                <span class="kpi-val text-muted" id="topic-kpi-blank">0</span>
+                <span class="kpi-lbl">Boş</span>
+              </div>
+              <div class="kpi-item">
+                <span class="kpi-val" id="topic-kpi-total">0</span>
+                <span class="kpi-lbl">Toplam</span>
+              </div>
+              <div class="kpi-item">
+                <span class="kpi-val text-blue" id="topic-kpi-net">0</span>
+                <span class="kpi-lbl">Net</span>
+              </div>
+            </div>
+
+            <div class="quick-add-bar">
+              <div class="preset-chips" id="test-preset-chips">
+                <button type="button" class="preset-chip active" data-prefix="Test">Test</button>
+                <button type="button" class="preset-chip" data-prefix="Kavrama">Kavrama</button>
+                <button type="button" class="preset-chip" data-prefix="Kazanım">Kazanım</button>
+                <button type="button" class="preset-chip" data-prefix="ÖSYM Tarzı">ÖSYM Tarzı</button>
+                <button type="button" class="preset-chip" data-prefix="Yıldızlar">Yıldızlar</button>
+                <button type="button" class="preset-chip" data-prefix="Pekiştirme">Pekiştirme</button>
+                <button type="button" class="preset-chip" data-prefix="Maraton">Maraton</button>
+                <button type="button" class="preset-chip" data-prefix="Deneme">Deneme</button>
+              </div>
+              <form class="quick-add-form" id="quick-add-tests-form">
+                <input type="text" id="quick-test-prefix" value="Test" aria-label="Test adı" placeholder="Test adı veya bölüm" />
+                <div class="stepper-inline" title="Eklenecek adet">
+                  <button type="button" class="stepper-btn" id="quick-count-minus">−</button>
+                  <input type="number" id="quick-test-count" value="1" min="1" max="50" inputmode="numeric" aria-label="Adet" />
+                  <button type="button" class="stepper-btn" id="quick-count-plus">＋</button>
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm">＋ Ekle</button>
+              </form>
+            </div>
+
+            <div class="tests-list" id="tests-list"></div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- MODAL 1: KİTAP / FASİKÜL / BRANŞ DENEME EKLE -->
+  <dialog class="modal" id="book-modal">
+    <form method="dialog" class="modal-card" id="book-form">
+      <div class="modal-header">
+        <h3 id="book-modal-title">Yeni Kaynak Ekle</h3>
+        <button type="button" class="icon-btn" data-close-modal="book-modal" aria-label="Kapat">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="book-form-id" />
+        <div class="field">
+          <label for="book-form-title">Kaynak Adı *</label>
+          <input type="text" id="book-form-title" placeholder="ör. Bilgi Sarmal TYT Mat, Apotemi Türev, 3D Branş" required />
+        </div>
+        <div class="form-row-2">
+          <div class="field">
+            <label for="book-form-scope">Kapsam</label>
+            <select id="book-form-scope">
+              <option value="TYT">TYT</option>
+              <option value="AYT">AYT</option>
+              <option value="Branş Deneme">Branş Deneme</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="book-form-subject">Ders</label>
+            <select id="book-form-subject">
+              <option value="Matematik">Matematik</option>
+              <option value="Geometri">Geometri</option>
+              <option value="Türkçe">Türkçe / Paragraf</option>
+              <option value="Fizik">Fizik</option>
+              <option value="Kimya">Kimya</option>
+              <option value="Biyoloji">Biyoloji</option>
+              <option value="Tarih">Tarih</option>
+              <option value="Coğrafya">Coğrafya</option>
+              <option value="Felsefe">Felsefe</option>
+              <option value="Din Kültürü">Din Kültürü</option>
+              <option value="Edebiyat">Edebiyat</option>
+              <option value="Diğer">Diğer</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row-2" id="book-type-row">
+          <div class="field">
+            <label for="book-form-type">Kaynak Türü</label>
+            <select id="book-form-type">
+              <option value="Soru Bankası">Soru Bankası</option>
+              <option value="Fasikül">Fasikül (Sayfa + Bölüm)</option>
+            </select>
+          </div>
+          <div class="field hidden" id="book-pages-field">
+            <label for="book-form-total-pages">Toplam Sayfa (İsteğe bağlı)</label>
+            <input type="number" id="book-form-total-pages" min="0" inputmode="numeric" placeholder="ör. 160" />
+          </div>
+          <div class="field hidden" id="book-deneme-count-field">
+            <label for="book-form-deneme-count">İçindeki Deneme Sayısı</label>
+            <input type="number" id="book-form-deneme-count" value="12" min="1" max="60" inputmode="numeric" />
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="field">
+            <label for="book-form-publisher">Yayın / Not</label>
+            <input type="text" id="book-form-publisher" placeholder="ör. Orijinal Yayınları" />
+          </div>
+          <div class="field">
+            <label for="book-form-status">Durum</label>
+            <select id="book-form-status">
+              <option value="Aktif">Aktif</option>
+              <option value="Tamamlandı">Tamamlandı</option>
+              <option value="Beklemede">Beklemede</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-modal="book-modal">İptal</button>
+        <button type="submit" class="btn btn-primary">Kaydet</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- MODAL 2: GENEL DENEME GİR / DÜZENLE -->
+  <dialog class="modal modal-lg" id="exam-modal">
+    <form method="dialog" class="modal-card" id="exam-form">
+      <div class="modal-header">
+        <h3 id="exam-modal-title">Yeni Genel Deneme Gir</h3>
+        <button type="button" class="icon-btn" data-close-modal="exam-modal" aria-label="Kapat">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="exam-form-id" />
+        <div class="form-row-2">
+          <div class="field">
+            <label for="exam-form-title">Deneme Adı *</label>
+            <input type="text" id="exam-form-title" placeholder="ör. Özdebir TG-2 TYT" required />
+          </div>
+          <div class="field">
+            <label for="exam-form-date">Tarih</label>
+            <input type="date" id="exam-form-date" />
+          </div>
+        </div>
+
+        <div class="form-row-3">
+          <div class="field">
+            <label for="exam-form-type">Deneme Türü</label>
+            <select id="exam-form-type">
+              <option value="TYT">TYT (120 Soru)</option>
+              <option value="AYT">AYT (80 Soru)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="exam-form-location">Çözülen Yer</label>
+            <select id="exam-form-location">
+              <option value="Ev">Ev</option>
+              <option value="Dershane">Dershane</option>
+            </select>
+          </div>
+          <div class="field hidden" id="exam-track-field">
+            <label for="exam-form-track">AYT Alanı</label>
+            <select id="exam-form-track">
+              <option value="Sayısal">Sayısal</option>
+              <option value="Eşit Ağırlık">Eşit Ağırlık</option>
+              <option value="Sözel">Sözel</option>
+            </select>
+          </div>
+          <div class="field" id="exam-publisher-field">
+            <label for="exam-form-publisher">Yayın (İsteğe bağlı)</label>
+            <input type="text" id="exam-form-publisher" placeholder="ör. 3D, Özdebir" />
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div class="field" id="exam-link-field">
+            <label for="exam-form-link">İlişkili Diğer Oturum (TYT ↔ AYT Bağla)</label>
+            <select id="exam-form-link">
+              <option value="">Bağlı oturum yok</option>
+            </select>
+          </div>
+          <div class="field" id="exam-detailed-wrap" style="justify-content: flex-end;">
+            <label class="toggle-chip" style="width: 100%; justify-content: center;">
+              <input type="checkbox" id="exam-form-detailed" />
+              <span>Sosyal / Fen alt derslerini aç (Tarih, Fizik...)</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Section Inputs Table -->
+        <div class="exam-table-wrap">
+          <table class="exam-input-table">
+            <thead>
+              <tr>
+                <th>Ders</th>
+                <th>Soru</th>
+                <th class="text-green">Doğru</th>
+                <th class="text-red">Yanlış</th>
+                <th>Boş</th>
+                <th class="text-blue">Net</th>
+              </tr>
+            </thead>
+            <tbody id="exam-sections-tbody"></tbody>
+            <tfoot>
+              <tr>
+                <td><strong>Toplam</strong></td>
+                <td id="exam-live-max">120</td>
+                <td class="text-green" id="exam-live-correct">0</td>
+                <td class="text-red" id="exam-live-wrong">0</td>
+                <td id="exam-live-blank">120</td>
+                <td class="text-blue"><strong id="exam-live-net">0</strong></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+
+        <div class="form-row-2" style="align-items: center;">
+          <div class="field" style="grid-column: span 2;">
+            <label for="exam-form-note">Önemli / Yanlış Yapılan Sorular & Kısa Not</label>
+            <div class="btn-row" style="flex-wrap: nowrap;">
+              <button type="button" class="star-btn" id="exam-form-star-btn" title="Denemeyi yıldızla">⭐</button>
+              <input type="text" id="exam-form-note" style="flex: 1;" placeholder="ör. Türkçe 12, 27 | Mat 18, 34 | Fizik 5" />
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-modal="exam-modal">İptal</button>
+        <button type="submit" class="btn btn-primary">Denemeyi Kaydet</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- MODAL 3: DENEME KARNESİ -->
+  <dialog class="modal modal-lg" id="scorecard-modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h3 id="sc-title">Deneme Karnesi</h3>
+          <p class="muted small" id="sc-subtitle"></p>
+        </div>
+        <button type="button" class="icon-btn" data-close-modal="scorecard-modal" aria-label="Kapat">✕</button>
+      </div>
+      <div class="modal-body" id="scorecard-body">
+        <div class="scorecard-kpis" id="sc-kpis"></div>
+
+        <div class="card-inset hidden" id="sc-linked-box"></div>
+
+        <div class="exam-table-wrap">
+          <table class="exam-input-table scorecard-table">
+            <thead>
+              <tr>
+                <th>Ders</th>
+                <th>Soru</th>
+                <th class="text-green">D</th>
+                <th class="text-red">Y</th>
+                <th>B</th>
+                <th class="text-blue">Net</th>
+                <th>Başarı</th>
+              </tr>
+            </thead>
+            <tbody id="sc-table-body"></tbody>
+          </table>
+        </div>
+
+        <div class="starred-note-box hidden" id="sc-note-box" style="width: 100%;"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary hidden" id="sc-switch-linked-btn">🔗 Bağlı Oturumu Aç</button>
+        <button type="button" class="btn btn-secondary" id="sc-print-btn">🖨 Yazdır / PDF</button>
+        <button type="button" class="btn btn-primary" id="sc-copy-btn">📋 Karneyi Kopyala</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- MODAL 4: İÇERİKLER & TEST / FASİKÜL OLUŞTURMA -->
+  <dialog class="modal modal-lg" id="toc-modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h3>İçindekiler Oluştur</h3>
+          <p class="muted small" id="toc-modal-book-name"></p>
+        </div>
+        <button type="button" class="icon-btn" data-close-modal="toc-modal" aria-label="Kapat">✕</button>
+      </div>
+
+      <div class="modal-tabs" id="toc-tabs" role="tablist">
+        <button type="button" class="modal-tab active" data-tab="template">1. YKS Şablonu</button>
+        <button type="button" class="modal-tab" data-tab="paste">2. Metin Yapıştır / AI</button>
+        <button type="button" class="modal-tab" data-tab="manual">3. Elle / Fasikül</button>
+      </div>
+
+      <div class="modal-body">
+        <!-- TAB 1: CURRICULUM STEPPER + PUBLISHER PATTERN -->
+        <div class="tab-panel active" id="tab-template">
+          <div class="template-controls">
+            <div class="field" style="flex: 1;">
+              <label for="template-select">Ders Şablonu Seç (İnternetsiz)</label>
+              <select id="template-select"></select>
+            </div>
+            <div class="field" style="flex: 1.1;">
+              <label for="template-bulk-pattern">Hepsine Kalıp / Adet Uygula</label>
+              <div class="btn-row" style="flex-wrap: nowrap;">
+                <input type="text" id="template-bulk-pattern" value="4" placeholder="ör. 5 veya Kavrama 3, ÖSYM 2" style="flex:1;" />
+                <button type="button" class="btn btn-secondary btn-sm" id="apply-bulk-pattern-btn">Uygula</button>
+              </div>
+            </div>
+          </div>
+
+          <p class="muted small">İstemediğin konuların kalıbını <strong>0</strong> bırakırsan eklenmez. Örnek kalıp: <code>Kavrama 3, ÖSYM 2, Yıldızlar 1</code></p>
+          <div class="template-topic-list" id="template-topic-list"></div>
+
+          <div class="modal-inline-footer">
+            <span class="muted small" id="template-summary-text">0 konu · 0 test</span>
+            <button type="button" class="btn btn-primary" id="import-template-btn">✓ Konuları ve Testleri Oluştur</button>
+          </div>
+        </div>
+
+        <!-- TAB 2: PASTE + AI PROMPT -->
+        <div class="tab-panel" id="tab-paste">
+          <div class="card-inset ai-helper-box">
+            <div>
+              <strong>Fotoğraftan aktarmak için:</strong> İçindekiler fotoğrafını kullandığın AI sohbetine (ChatGPT/Gemini) atıp yandaki komutu ver, çıkan metni aşağı yapıştır.
+            </div>
+            <button type="button" class="btn btn-accent btn-sm" id="copy-ai-prompt-btn">
+              📋 Fotoğraf İçin AI Komutu Kopyala
+            </button>
+          </div>
+
+          <div class="form-row-2" style="margin-top: 8px;">
+            <div class="field">
+              <label for="paste-default-pattern">Tür/sayı yazmayan satıra varsayılan kalıp</label>
+              <input type="text" id="paste-default-pattern" value="4" placeholder="ör. 4 veya Kavrama 2, ÖSYM 1" />
+            </div>
+            <div class="checkbox-row" style="justify-content: center;">
+              <label class="checkbox-label">
+                <input type="checkbox" id="opt-strip-pages" checked />
+                <span>Sayfa numaralarını temizle (.... 12)</span>
+              </label>
+              <label class="checkbox-label">
+                <input type="checkbox" id="opt-strip-numbers" checked />
+                <span>Baştaki madde numaralarını temizle (1., 2-)</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="paste-toc-textarea">Konu Listesi</label>
+            <textarea id="paste-toc-textarea" rows="6" placeholder="Temel Kavramlar : Kavrama 3, ÖSYM 2, Yıldızlar 1&#10;Sayı Basamakları : 5"></textarea>
+          </div>
+
+          <div class="preview-box">
+            <div class="preview-box-header">
+              <strong>Önizleme</strong>
+              <span class="muted small" id="paste-preview-count">0 konu · 0 test</span>
+            </div>
+            <ul class="preview-list" id="paste-preview-list"></ul>
+          </div>
+
+          <div class="modal-inline-footer">
+            <span></span>
+            <button type="button" class="btn btn-primary" id="import-pasted-btn" disabled>
+              ✓ Listeyi Kitaba Ekle
+            </button>
+          </div>
+        </div>
+
+        <!-- TAB 3: MANUAL & FASİKÜL SLICER -->
+        <div class="tab-panel" id="tab-manual">
+          <form id="manual-topic-form" class="card-inset">
+            <h4>Tek Konu / Bölüm + Testleri Ekle</h4>
+            <div class="form-row-2">
+              <div class="field">
+                <label for="manual-topic-title">Konu / Bölüm Adı *</label>
+                <input type="text" id="manual-topic-title" placeholder="ör. 1. Bölüm: Türev Alma" required />
+              </div>
+              <div class="field">
+                <label for="manual-topic-pattern">Test Kalıbı veya Sayısı</label>
+                <input type="text" id="manual-topic-pattern" value="4" placeholder="ör. 4 veya Pekiştirme 2, Maraton 1" />
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary">＋ Ekle</button>
+          </form>
+
+          <form id="fasikul-slicer-form" class="card-inset hidden" style="margin-top: 12px;">
+            <h4>⚡ Fasikül İçin Sayfa Dilimleri Oluştur</h4>
+            <p class="muted small">Bölüm başlığı yoksa kitabı otomatik sayfa dilimlerine (<code>Sayfa 1–20</code>, <code>Sayfa 21–40</code>...) böler.</p>
+            <div class="form-row-3">
+              <div class="field">
+                <label for="slice-section-title">Bölüm Başlığı</label>
+                <input type="text" id="slice-section-title" value="Sayfa Dilimleri" required />
+              </div>
+              <div class="field">
+                <label for="slice-total-pages">Toplam Sayfa</label>
+                <input type="number" id="slice-total-pages" value="160" min="10" max="1000" inputmode="numeric" required />
+              </div>
+              <div class="field">
+                <label for="slice-step">Kaçar Sayfa?</label>
+                <input type="number" id="slice-step" value="20" min="5" max="100" inputmode="numeric" required />
+              </div>
+            </div>
+            <button type="submit" class="btn btn-secondary">⚡ Sayfa Dilimlerini Oluştur</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- MODAL 5: KONU DÜZENLE -->
+  <dialog class="modal" id="topic-edit-modal">
+    <form method="dialog" class="modal-card" id="topic-edit-form">
+      <div class="modal-header">
+        <h3>Konuyu Düzenle</h3>
+        <button type="button" class="icon-btn" data-close-modal="topic-edit-modal" aria-label="Kapat">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label for="topic-edit-title">Konu / Bölüm Adı *</label>
+          <input type="text" id="topic-edit-title" required />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-modal="topic-edit-modal">İptal</button>
+        <button type="submit" class="btn btn-primary">Güncelle</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- MODAL 6: KOÇ RAPORU -->
+  <dialog class="modal modal-lg" id="coach-modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h3>Koç Takip Raporu</h3>
+          <p class="muted small">Çözülen testler, genel denemeler ve yıldızlı sorular</p>
+        </div>
+        <button type="button" class="icon-btn" data-close-modal="coach-modal" aria-label="Kapat">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row-2">
+          <div class="field">
+            <label for="report-range">Zaman Aralığı</label>
+            <select id="report-range">
+              <option value="7">Son 7 Gün</option>
+              <option value="30">Son 30 Gün</option>
+              <option value="1">Sadece Bugün</option>
+              <option value="all">Tüm Zamanlar</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="report-scope">Kapsam</label>
+            <select id="report-scope">
+              <option value="Tümü">Tümü</option>
+              <option value="TYT">Sadece TYT</option>
+              <option value="AYT">Sadece AYT</option>
+              <option value="Branş Deneme">Branş Deneme</option>
+              <option value="Genel Deneme">Genel Deneme</option>
+            </select>
+          </div>
+        </div>
+        <div class="report-summary-cards" id="report-summary-cards"></div>
+        <div class="field">
+          <label for="report-text-output">Koça Gönderilecek Özet Metin</label>
+          <textarea id="report-text-output" rows="10" readonly></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" id="print-report-btn">🖨 Yazdır / PDF</button>
+        <button type="button" class="btn btn-primary" id="copy-report-btn">📋 Raporu Kopyala</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- MODAL 7: YEDEKLEME & iPAD KURULUMU -->
+  <dialog class="modal" id="backup-modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Yedekleme & iPad Kurulumu</h3>
+        <button type="button" class="icon-btn" data-close-modal="backup-modal" aria-label="Kapat">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="card-inset">
+          <div class="progress-label-row" style="margin-bottom:4px;">
+            <h4 style="margin:0;">Lokal Veri Yedekleme</h4>
+            <span class="muted small" id="last-backup-label">Henüz yedek alınmadı</span>
+          </div>
+          <p class="muted small">
+            iPad Safari hafızası nadir durumlarda temizlenebilir; haftada bir `.json` yedeği indirip Dosyalar / iCloud Drive’a kaydetmen önerilir.
+          </p>
+          <div class="btn-row" style="margin-top: 10px;">
+            <button type="button" class="btn btn-primary" id="export-json-btn">⬇ Yedek İndir (.json)</button>
+            <label class="btn btn-secondary" for="import-json-input">⬆ Yedekten Geri Yükle</label>
+            <input type="file" id="import-json-input" accept=".json,application/json" class="hidden" />
+          </div>
+        </div>
+
+        <div class="card-inset">
+          <h4>iPad Ana Ekrana Ekleme</h4>
+          <ol class="guide-list">
+            <li>HTTPS adresini iPad’de <strong>Safari</strong> ile aç.</li>
+            <li><strong>Paylaş → Ana Ekrana Ekle</strong> de.</li>
+            <li>İnternet yokken bile tam ekran uygulama olarak çalışır.</li>
+          </ol>
+        </div>
+
+        <div class="card-inset">
+          <h4>Hızlı İşlemler</h4>
+          <div class="btn-row">
+            <button type="button" class="btn btn-secondary btn-sm" id="seed-sample-btn">Örnek Verileri Ekle</button>
+            <button type="button" class="btn btn-danger btn-sm" id="reset-all-btn">Tüm Veriyi Sıfırla</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
