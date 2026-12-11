@@ -7,6 +7,12 @@ import {
   saveExam,
   deleteExam,
   replaceAllExams,
+  saveCoachNote,
+  deleteCoachNote,
+  replaceAllCoachNotes,
+  saveCoachPhoto,
+  deleteCoachPhoto,
+  replaceAllCoachPhotos,
   createSampleBooks,
   createSampleExams
 } from './db.js';
@@ -41,6 +47,8 @@ const BACKUP_AT_KEY = 'yks_last_backup_at';
 const state = {
   books: [],
   exams: [],
+  coachNotes: [],
+  coachPhotos: [],
   view: 'library',
   libraryTab: 'Tümü',
   librarySearch: '',
@@ -106,7 +114,12 @@ function cacheElements() {
     'manual-topic-form', 'manual-topic-title', 'manual-topic-pattern', 'manual-topic-position',
     'fasikul-slicer-form', 'slice-section-title', 'slice-total-pages', 'slice-step',
     'topic-edit-modal', 'topic-edit-form', 'topic-edit-title',
-    'coach-modal', 'report-range', 'report-scope', 'report-summary-cards',
+    'coach-modal', 'coach-tabs',
+    'coach-photo-title', 'coach-photo-input', 'coach-photos-grid',
+    'toggle-coach-note-form-btn', 'coach-note-form', 'coach-note-id', 'coach-note-title',
+    'coach-note-date', 'coach-note-content', 'coach-note-pinned', 'cancel-coach-note-btn', 'coach-notes-grid',
+    'photo-viewer-modal', 'photo-viewer-title', 'photo-viewer-date', 'photo-viewer-img',
+    'report-range', 'report-scope', 'report-summary-cards',
     'report-text-output', 'print-report-btn', 'copy-report-btn',
     'backup-modal', 'last-backup-label', 'export-json-btn', 'import-json-input', 'seed-sample-btn', 'reset-all-btn',
     'toast'
@@ -1704,7 +1717,234 @@ function openTocModal() {
   el['toc-modal'].showModal();
 }
 
-/* Coach Report & Backup */
+/* Coach Notes, Program Photos & Report */
+function switchCoachTab(tabName) {
+  el['coach-tabs'].querySelectorAll('.modal-tab').forEach((t) => {
+    t.classList.toggle('active', t.dataset.tab === tabName);
+  });
+  document.querySelectorAll('#coach-modal .tab-panel').forEach((p) => {
+    p.classList.toggle('active', p.id === `coach-tab-${tabName}`);
+  });
+  if (tabName === 'report') {
+    refreshCoachReport();
+  }
+}
+
+function compressImageToDataUrl(file, maxDim = 1600, quality = 0.8) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Fotoğraf okunamadı'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Görsel işlenemedi'));
+      img.onload = () => {
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(reader.result);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function openPhotoViewer(photo) {
+  el['photo-viewer-title'].textContent = photo.title || 'Haftalık Program';
+  el['photo-viewer-date'].textContent = photo.date || '';
+  el['photo-viewer-img'].src = photo.dataUrl;
+  el['photo-viewer-modal'].showModal();
+}
+
+function renderCoachPhotos() {
+  el['coach-photos-grid'].innerHTML = '';
+  const photos = [...state.coachPhotos].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+  if (photos.length === 0) {
+    const p = document.createElement('p');
+    p.className = 'muted small';
+    p.style.gridColumn = '1 / -1';
+    p.style.margin = '4px 0 0';
+    p.textContent = 'Henüz program fotoğrafı yüklenmedi.';
+    el['coach-photos-grid'].appendChild(p);
+    return;
+  }
+
+  for (const photo of photos) {
+    const card = document.createElement('div');
+    card.className = 'coach-photo-card';
+
+    const thumbBtn = document.createElement('button');
+    thumbBtn.type = 'button';
+    thumbBtn.className = 'coach-photo-thumb-btn';
+    thumbBtn.title = 'Tam boy görmek için dokun';
+    const img = document.createElement('img');
+    img.src = photo.dataUrl;
+    img.alt = photo.title || 'Program fotoğrafı';
+    thumbBtn.appendChild(img);
+    thumbBtn.addEventListener('click', () => openPhotoViewer(photo));
+
+    const meta = document.createElement('div');
+    meta.className = 'coach-photo-meta';
+    const info = document.createElement('div');
+    info.style.minWidth = '0';
+    const title = document.createElement('strong');
+    title.textContent = photo.title || 'Haftalık Program';
+    const date = document.createElement('span');
+    date.className = 'muted';
+    date.style.fontSize = '0.73rem';
+    date.textContent = photo.date || '';
+    info.append(title, date);
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'icon-btn danger';
+    delBtn.title = 'Fotoğrafı sil';
+    delBtn.textContent = '🗑';
+    delBtn.addEventListener('click', async () => {
+      if (!confirm(`"${photo.title}" fotoğrafını silmek istediğine emin misin?`)) return;
+      await deleteCoachPhoto(photo.id);
+      state.coachPhotos = state.coachPhotos.filter((p) => p.id !== photo.id);
+      renderCoachPhotos();
+      showToast('Fotoğraf silindi');
+    });
+
+    meta.append(info, delBtn);
+    card.append(thumbBtn, meta);
+    el['coach-photos-grid'].appendChild(card);
+  }
+}
+
+function resetCoachNoteForm(hide = true) {
+  el['coach-note-form'].reset();
+  el['coach-note-id'].value = '';
+  el['coach-note-date'].value = getLocalDateStr();
+  el['cancel-coach-note-btn'].classList.add('hidden');
+  if (hide) {
+    el['coach-note-form'].classList.add('hidden');
+    el['toggle-coach-note-form-btn'].textContent = '＋ Yeni Not Kartı';
+  }
+}
+
+function openCoachNoteEditor(note = null) {
+  el['coach-note-form'].classList.remove('hidden');
+  el['toggle-coach-note-form-btn'].textContent = 'Formu Gizle';
+  if (note) {
+    el['coach-note-id'].value = note.id;
+    el['coach-note-title'].value = note.title;
+    el['coach-note-date'].value = note.date || getLocalDateStr();
+    el['coach-note-content'].value = note.content;
+    el['coach-note-pinned'].checked = Boolean(note.pinned);
+    el['cancel-coach-note-btn'].classList.remove('hidden');
+  } else {
+    resetCoachNoteForm(false);
+  }
+  el['coach-note-title'].focus();
+}
+
+function renderCoachNotes() {
+  el['coach-notes-grid'].innerHTML = '';
+  const notes = [...state.coachNotes].sort((a, b) => {
+    if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
+    if ((a.done ? 1 : 0) !== (b.done ? 1 : 0)) return a.done ? 1 : -1;
+    return (b.createdAt || 0) - (a.createdAt || 0);
+  });
+
+  if (notes.length === 0) {
+    const p = document.createElement('p');
+    p.className = 'muted small';
+    p.style.gridColumn = '1 / -1';
+    p.style.margin = '4px 0 0';
+    p.textContent = 'Henüz hoca not kartı eklenmedi. "+ Yeni Not Kartı" ile ekleyebilirsin.';
+    el['coach-notes-grid'].appendChild(p);
+    return;
+  }
+
+  for (const note of notes) {
+    const card = document.createElement('article');
+    card.className = `coach-note-card${note.pinned ? ' pinned' : ''}${note.done ? ' done' : ''}`;
+
+    const top = document.createElement('div');
+    top.className = 'coach-note-top';
+    const titleWrap = document.createElement('div');
+    const title = document.createElement('h5');
+    title.className = 'coach-note-title';
+    title.textContent = `${note.pinned ? '📌 ' : ''}${note.title}`;
+    const date = document.createElement('span');
+    date.className = 'muted';
+    date.style.fontSize = '0.74rem';
+    date.textContent = note.date || '';
+    titleWrap.append(title, date);
+
+    const doneBtn = document.createElement('button');
+    doneBtn.type = 'button';
+    doneBtn.className = `test-done-btn${note.done ? ' checked' : ''}`;
+    doneBtn.title = note.done ? 'Aktife al' : 'Uygulandı olarak işaretle';
+    doneBtn.textContent = '✓';
+    doneBtn.addEventListener('click', async () => {
+      note.done = !note.done;
+      await saveCoachNote(note);
+      renderCoachNotes();
+    });
+
+    top.append(titleWrap, doneBtn);
+
+    const body = document.createElement('p');
+    body.className = 'coach-note-body';
+    body.textContent = note.content;
+
+    const footer = document.createElement('div');
+    footer.className = 'coach-note-footer';
+
+    const pinBtn = document.createElement('button');
+    pinBtn.type = 'button';
+    pinBtn.className = 'btn btn-secondary btn-sm';
+    pinBtn.textContent = note.pinned ? 'Sabiti Kaldır' : '📌 Sabitle';
+    pinBtn.addEventListener('click', async () => {
+      note.pinned = !note.pinned;
+      await saveCoachNote(note);
+      renderCoachNotes();
+    });
+
+    const rightBtns = document.createElement('div');
+    rightBtns.className = 'book-hero-actions';
+
+    const editBtn = document.createElement('button');
+    editBtn.type = 'button';
+    editBtn.className = 'icon-btn';
+    editBtn.textContent = '✎';
+    editBtn.title = 'Düzenle';
+    editBtn.addEventListener('click', () => openCoachNoteEditor(note));
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'icon-btn danger';
+    delBtn.textContent = '🗑';
+    delBtn.title = 'Sil';
+    delBtn.addEventListener('click', async () => {
+      if (!confirm(`"${note.title}" not kartını silmek istediğine emin misin?`)) return;
+      await deleteCoachNote(note.id);
+      state.coachNotes = state.coachNotes.filter((n) => n.id !== note.id);
+      renderCoachNotes();
+      showToast('Not kartı silindi');
+    });
+
+    rightBtns.append(editBtn, delBtn);
+    footer.append(pinBtn, rightBtns);
+    card.append(top, body, footer);
+    el['coach-notes-grid'].appendChild(card);
+  }
+}
+
 function refreshCoachReport() {
   const { summary, text } = buildCoachReport(state.books, state.exams, el['report-range'].value, el['report-scope'].value);
   el['report-summary-cards'].innerHTML = '';
@@ -1731,10 +1971,12 @@ function refreshCoachReport() {
 function exportJsonBackup() {
   const payload = {
     app: 'yks-kutuphane',
-    version: 3,
+    version: 4,
     exportedAt: new Date().toISOString(),
     books: state.books,
-    exams: state.exams
+    exams: state.exams,
+    coachNotes: state.coachNotes,
+    coachPhotos: state.coachPhotos
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -1754,12 +1996,16 @@ async function importJsonBackup(file) {
     const parsed = JSON.parse(text);
     const books = Array.isArray(parsed) ? parsed : parsed.books;
     const exams = Array.isArray(parsed.exams) ? parsed.exams : [];
+    const coachNotes = Array.isArray(parsed.coachNotes) ? parsed.coachNotes : [];
+    const coachPhotos = Array.isArray(parsed.coachPhotos) ? parsed.coachPhotos : [];
     if (!Array.isArray(books)) throw new Error('Geçersiz yedek formatı');
     state.books = await replaceAllBooks(books);
     state.exams = await replaceAllExams(exams);
+    state.coachNotes = await replaceAllCoachNotes(coachNotes);
+    state.coachPhotos = await replaceAllCoachPhotos(coachPhotos);
     el['backup-modal'].close();
     openLibraryView('Tümü');
-    showToast(`${state.books.length} kaynak ve ${state.exams.length} deneme yüklendi`);
+    showToast(`${state.books.length} kaynak, ${state.exams.length} deneme ve ${state.coachNotes.length} koç notu yüklendi`);
   } catch (err) {
     alert(`Yedek yüklenemedi: ${err.message}`);
   }
@@ -2086,11 +2332,91 @@ function bindEvents() {
     showToast(`${topicsAdded} bölüm ve ${testsAdded} sayfa dilimi oluşturuldu`);
   });
 
-  // Coach Report & Backup
+  // Coach Notes, Program Photos & Report
   el['open-coach-report-btn'].addEventListener('click', () => {
+    renderCoachPhotos();
+    renderCoachNotes();
     refreshCoachReport();
+    switchCoachTab('notes');
     el['coach-modal'].showModal();
   });
+
+  el['coach-tabs'].addEventListener('click', (e) => {
+    const tab = e.target.closest('.modal-tab');
+    if (!tab) return;
+    switchCoachTab(tab.dataset.tab);
+  });
+
+  el['coach-photo-input'].addEventListener('change', async (e) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+    const baseTitle = el['coach-photo-title'].value.trim() || 'Haftalık Program';
+    const today = getLocalDateStr();
+
+    let added = 0;
+    for (let i = 0; i < files.length; i += 1) {
+      try {
+        const dataUrl = await compressImageToDataUrl(files[i]);
+        const title = files.length > 1 ? `${baseTitle} (${i + 1})` : baseTitle;
+        const saved = await saveCoachPhoto({
+          id: generateId('cphoto'),
+          title,
+          date: today,
+          dataUrl,
+          createdAt: Date.now() + i
+        });
+        state.coachPhotos.push(saved);
+        added += 1;
+      } catch (_) {}
+    }
+
+    el['coach-photo-title'].value = '';
+    el['coach-photo-input'].value = '';
+    renderCoachPhotos();
+    if (added > 0) showToast(`${added} program fotoğrafı eklendi`);
+  });
+
+  el['toggle-coach-note-form-btn'].addEventListener('click', () => {
+    const isHidden = el['coach-note-form'].classList.contains('hidden');
+    if (isHidden) openCoachNoteEditor(null);
+    else resetCoachNoteForm(true);
+  });
+
+  el['cancel-coach-note-btn'].addEventListener('click', () => resetCoachNoteForm(true));
+
+  el['coach-note-form'].addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = el['coach-note-id'].value;
+    const title = el['coach-note-title'].value.trim();
+    const content = el['coach-note-content'].value.trim();
+    const date = el['coach-note-date'].value || getLocalDateStr();
+    const pinned = el['coach-note-pinned'].checked;
+    if (!title || !content) return;
+
+    const existing = state.coachNotes.find((n) => n.id === id);
+    const saved = await saveCoachNote({
+      id: id || generateId('cnote'),
+      title,
+      date,
+      content,
+      pinned,
+      done: existing ? existing.done : false,
+      createdAt: existing ? existing.createdAt : Date.now()
+    });
+
+    if (existing) {
+      const idx = state.coachNotes.findIndex((n) => n.id === id);
+      state.coachNotes[idx] = saved;
+      showToast('Not kartı güncellendi');
+    } else {
+      state.coachNotes.push(saved);
+      showToast('Not kartı eklendi');
+    }
+
+    resetCoachNoteForm(true);
+    renderCoachNotes();
+  });
+
   el['report-range'].addEventListener('change', refreshCoachReport);
   el['report-scope'].addEventListener('change', refreshCoachReport);
   el['copy-report-btn'].addEventListener('click', async () => {
@@ -2129,9 +2455,11 @@ function bindEvents() {
     showToast('Örnek veriler eklendi');
   });
   el['reset-all-btn'].addEventListener('click', async () => {
-    if (!confirm('Tüm kitaplar, fasiküller, denemeler ve netler silinecek. Emin misin?')) return;
+    if (!confirm('Tüm kitaplar, fasiküller, denemeler ve koç notları silinecek. Emin misin?')) return;
     state.books = await replaceAllBooks([]);
     state.exams = await replaceAllExams([]);
+    state.coachNotes = await replaceAllCoachNotes([]);
+    state.coachPhotos = await replaceAllCoachPhotos([]);
     el['backup-modal'].close();
     openLibraryView('Tümü');
     showToast('Tüm veriler sıfırlandı');
@@ -2163,6 +2491,8 @@ async function init() {
   const initial = await ensureInitialData();
   state.books = initial.books;
   state.exams = initial.exams;
+  state.coachNotes = initial.coachNotes || [];
+  state.coachPhotos = initial.coachPhotos || [];
   openLibraryView('Tümü');
 
   if ('serviceWorker' in navigator) {

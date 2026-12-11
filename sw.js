@@ -1,4 +1,4 @@
-const CACHE_NAME = 'yks-kutuphane-v4';
+const CACHE_NAME = 'yks-kutuphane-v5';
 const APP_SHELL = [
   './',
   './index.html',

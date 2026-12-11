@@ -1,9 +1,13 @@
 const DB_NAME = 'yks_kutuphane_db';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 const STORE_BOOKS = 'books';
 const STORE_EXAMS = 'exams';
+const STORE_COACH_NOTES = 'coachNotes';
+const STORE_COACH_PHOTOS = 'coachPhotos';
 const FALLBACK_BOOKS_KEY = 'yks_kutuphane_fallback_books';
 const FALLBACK_EXAMS_KEY = 'yks_kutuphane_fallback_exams';
+const FALLBACK_NOTES_KEY = 'yks_kutuphane_fallback_coach_notes';
+const FALLBACK_PHOTOS_KEY = 'yks_kutuphane_fallback_coach_photos';
 const SEEDED_KEY = 'yks_kutuphane_seeded_v3';
 
 export function generateId(prefix = 'id') {
@@ -32,6 +36,12 @@ function openDatabase() {
       }
       if (!db.objectStoreNames.contains(STORE_EXAMS)) {
         db.createObjectStore(STORE_EXAMS, { keyPath: 'id' });
+      }
+      if (!db.objectStoreNames.contains(STORE_COACH_NOTES)) {
+        db.createObjectStore(STORE_COACH_NOTES, { keyPath: 'id' });
+      }
+      if (!db.objectStoreNames.contains(STORE_COACH_PHOTOS)) {
+        db.createObjectStore(STORE_COACH_PHOTOS, { keyPath: 'id' });
       }
     };
     request.onsuccess = () => resolve(request.result);
@@ -208,6 +218,29 @@ async function replaceStore(storeName, fallbackKey, list, normalizer) {
   return clean;
 }
 
+export function normalizeCoachNote(rawNote) {
+  return {
+    id: rawNote.id || generateId('cnote'),
+    title: rawNote.title || 'Koç Notu',
+    date: rawNote.date || getTodayStr(),
+    content: rawNote.content || '',
+    pinned: Boolean(rawNote.pinned),
+    done: Boolean(rawNote.done),
+    createdAt: rawNote.createdAt || Date.now(),
+    updatedAt: rawNote.updatedAt || Date.now()
+  };
+}
+
+export function normalizeCoachPhoto(rawPhoto) {
+  return {
+    id: rawPhoto.id || generateId('cphoto'),
+    title: rawPhoto.title || 'Haftalık Program',
+    date: rawPhoto.date || getTodayStr(),
+    dataUrl: rawPhoto.dataUrl || '',
+    createdAt: rawPhoto.createdAt || Date.now()
+  };
+}
+
 export const getAllBooks = () => getAllFromStore(STORE_BOOKS, FALLBACK_BOOKS_KEY, normalizeBook);
 export const saveBook = (book) => putInStore(STORE_BOOKS, FALLBACK_BOOKS_KEY, normalizeBook({ ...book, updatedAt: Date.now() }));
 export const deleteBook = (id) => deleteFromStore(STORE_BOOKS, FALLBACK_BOOKS_KEY, id);
@@ -217,6 +250,16 @@ export const getAllExams = () => getAllFromStore(STORE_EXAMS, FALLBACK_EXAMS_KEY
 export const saveExam = (exam) => putInStore(STORE_EXAMS, FALLBACK_EXAMS_KEY, normalizeExam({ ...exam, updatedAt: Date.now() }));
 export const deleteExam = (id) => deleteFromStore(STORE_EXAMS, FALLBACK_EXAMS_KEY, id);
 export const replaceAllExams = (exams) => replaceStore(STORE_EXAMS, FALLBACK_EXAMS_KEY, exams, normalizeExam);
+
+export const getAllCoachNotes = () => getAllFromStore(STORE_COACH_NOTES, FALLBACK_NOTES_KEY, normalizeCoachNote);
+export const saveCoachNote = (note) => putInStore(STORE_COACH_NOTES, FALLBACK_NOTES_KEY, normalizeCoachNote({ ...note, updatedAt: Date.now() }));
+export const deleteCoachNote = (id) => deleteFromStore(STORE_COACH_NOTES, FALLBACK_NOTES_KEY, id);
+export const replaceAllCoachNotes = (notes) => replaceStore(STORE_COACH_NOTES, FALLBACK_NOTES_KEY, notes, normalizeCoachNote);
+
+export const getAllCoachPhotos = () => getAllFromStore(STORE_COACH_PHOTOS, FALLBACK_PHOTOS_KEY, normalizeCoachPhoto);
+export const saveCoachPhoto = (photo) => putInStore(STORE_COACH_PHOTOS, FALLBACK_PHOTOS_KEY, normalizeCoachPhoto(photo));
+export const deleteCoachPhoto = (id) => deleteFromStore(STORE_COACH_PHOTOS, FALLBACK_PHOTOS_KEY, id);
+export const replaceAllCoachPhotos = (photos) => replaceStore(STORE_COACH_PHOTOS, FALLBACK_PHOTOS_KEY, photos, normalizeCoachPhoto);
 
 export function createSampleBooks() {
   const today = getTodayStr();
@@ -414,5 +457,7 @@ export async function ensureInitialData() {
   }
 
   localStorage.setItem(SEEDED_KEY, '1');
-  return { books, exams };
+  const coachNotes = await getAllCoachNotes();
+  const coachPhotos = await getAllCoachPhotos();
+  return { books, exams, coachNotes, coachPhotos };
 }

@@ -92,7 +92,7 @@
 
       <div class="topbar-actions">
         <button type="button" class="btn btn-accent btn-sm" id="open-coach-report-btn">
-          📋 Koç Raporu
+          📋 Koç & Rapor
         </button>
         <button type="button" class="btn btn-secondary btn-sm backup-btn-wrap" id="open-backup-btn">
           💾 Yedek <span class="warn-dot hidden" id="backup-warning-dot" title="7+ gündür yedek alınmadı"></span>
@@ -799,47 +799,132 @@
     </form>
   </dialog>
 
-  <!-- MODAL 6: KOÇ RAPORU -->
+  <!-- MODAL 6: KOÇ NOTLARI, PROGRAM FOTOĞRAFLARI & RAPOR -->
   <dialog class="modal modal-lg" id="coach-modal">
     <div class="modal-card">
       <div class="modal-header">
         <div>
-          <h3>Koç Takip Raporu</h3>
-          <p class="muted small">Çözülen testler, genel denemeler ve yıldızlı sorular</p>
+          <h3>Koç Alanı & Rapor</h3>
+          <p class="muted small">Hoca not kartları, haftalık program fotoğrafları ve koç raporu</p>
         </div>
         <button type="button" class="icon-btn" data-close-modal="coach-modal" aria-label="Kapat">✕</button>
       </div>
+
+      <div class="modal-tabs modal-tabs-2" id="coach-tabs" role="tablist">
+        <button type="button" class="modal-tab active" data-tab="notes">📌 Notlar & Program</button>
+        <button type="button" class="modal-tab" data-tab="report">📤 Rapor Oluştur</button>
+      </div>
+
       <div class="modal-body">
-        <div class="form-row-2">
-          <div class="field">
-            <label for="report-range">Zaman Aralığı</label>
-            <select id="report-range">
-              <option value="7">Son 7 Gün</option>
-              <option value="30">Son 30 Gün</option>
-              <option value="1">Sadece Bugün</option>
-              <option value="all">Tüm Zamanlar</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="report-scope">Kapsam</label>
-            <select id="report-scope">
-              <option value="Tümü">Tümü</option>
-              <option value="TYT">Sadece TYT</option>
-              <option value="AYT">Sadece AYT</option>
-              <option value="Branş Deneme">Branş Deneme</option>
-              <option value="Genel Deneme">Genel Deneme</option>
-            </select>
-          </div>
+        <!-- TAB 1: KOÇ NOTLARI & HAFTALIK PROGRAM FOTOĞRAFLARI -->
+        <div class="tab-panel active" id="coach-tab-notes">
+          <!-- Haftalık Program Fotoğrafları -->
+          <section class="card-inset">
+            <div class="coach-section-head">
+              <div>
+                <h4 style="margin:0;">Haftalık Program / Fotoğraflar</h4>
+                <p class="muted small" style="margin:2px 0 0;">Hocanın verdiği soru programının fotoğrafını buraya yükle, üzerine dokunarak büyüt.</p>
+              </div>
+              <div class="coach-photo-upload-row">
+                <input type="text" id="coach-photo-title" class="coach-photo-title-input" placeholder="Başlık (ör. 11-17 Aralık)" />
+                <label class="btn btn-primary btn-sm" for="coach-photo-input">📷 Fotoğraf Yükle</label>
+                <input type="file" id="coach-photo-input" accept="image/*" multiple class="hidden" />
+              </div>
+            </div>
+            <div class="coach-photos-grid" id="coach-photos-grid"></div>
+          </section>
+
+          <!-- Hoca Notları (Kart Kart) -->
+          <section class="card-inset" style="margin-top: 12px;">
+            <div class="coach-section-head">
+              <h4 style="margin:0;">Hoca Notları (Kartlar)</h4>
+              <button type="button" class="btn btn-secondary btn-sm" id="toggle-coach-note-form-btn">＋ Yeni Not Kartı</button>
+            </div>
+
+            <form id="coach-note-form" class="coach-note-form hidden">
+              <input type="hidden" id="coach-note-id" />
+              <div class="form-row-2">
+                <div class="field">
+                  <label for="coach-note-title">Başlık / Hafta *</label>
+                  <input type="text" id="coach-note-title" placeholder="ör. Haftalık Görüşme Notu" required />
+                </div>
+                <div class="field">
+                  <label for="coach-note-date">Tarih</label>
+                  <input type="date" id="coach-note-date" />
+                </div>
+              </div>
+              <div class="field">
+                <label for="coach-note-content">Hoca Notu / Hedefler *</label>
+                <textarea id="coach-note-content" rows="3" placeholder="ör. Bu hafta AYT Fizik tekrar + 2 TYT genel deneme çözülecek..." required></textarea>
+              </div>
+              <div class="modal-inline-footer" style="margin-top:0;">
+                <label class="checkbox-label">
+                  <input type="checkbox" id="coach-note-pinned" />
+                  <span>📌 Üste sabitle</span>
+                </label>
+                <div class="btn-row">
+                  <button type="button" class="btn btn-secondary btn-sm hidden" id="cancel-coach-note-btn">Vazgeç</button>
+                  <button type="submit" class="btn btn-primary btn-sm" id="save-coach-note-btn">Kartı Kaydet</button>
+                </div>
+              </div>
+            </form>
+
+            <div class="coach-notes-grid" id="coach-notes-grid"></div>
+          </section>
         </div>
-        <div class="report-summary-cards" id="report-summary-cards"></div>
-        <div class="field">
-          <label for="report-text-output">Koça Gönderilecek Özet Metin</label>
-          <textarea id="report-text-output" rows="10" readonly></textarea>
+
+        <!-- TAB 2: KOÇ RAPORU GÖNDER -->
+        <div class="tab-panel" id="coach-tab-report">
+          <div class="form-row-2">
+            <div class="field">
+              <label for="report-range">Zaman Aralığı</label>
+              <select id="report-range">
+                <option value="7">Son 7 Gün</option>
+                <option value="30">Son 30 Gün</option>
+                <option value="1">Sadece Bugün</option>
+                <option value="all">Tüm Zamanlar</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="report-scope">Kapsam</label>
+              <select id="report-scope">
+                <option value="Tümü">Tümü</option>
+                <option value="TYT">Sadece TYT</option>
+                <option value="AYT">Sadece AYT</option>
+                <option value="Branş Deneme">Branş Deneme</option>
+                <option value="Genel Deneme">Genel Deneme</option>
+              </select>
+            </div>
+          </div>
+          <div class="report-summary-cards" id="report-summary-cards" style="margin-top:10px;"></div>
+          <div class="field" style="margin-top:10px;">
+            <label for="report-text-output">Koça Gönderilecek Özet Metin</label>
+            <textarea id="report-text-output" rows="9" readonly></textarea>
+          </div>
+          <div class="modal-inline-footer">
+            <span></span>
+            <div class="btn-row">
+              <button type="button" class="btn btn-secondary" id="print-report-btn">🖨 Yazdır / PDF</button>
+              <button type="button" class="btn btn-primary" id="copy-report-btn">📋 Raporu Kopyala</button>
+            </div>
+          </div>
         </div>
       </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" id="print-report-btn">🖨 Yazdır / PDF</button>
-        <button type="button" class="btn btn-primary" id="copy-report-btn">📋 Raporu Kopyala</button>
+    </div>
+  </dialog>
+
+  <!-- MODAL 8: FOTOĞRAF BÜYÜTME -->
+  <dialog class="modal modal-xl" id="photo-viewer-modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h3 id="photo-viewer-title">Haftalık Program</h3>
+          <p class="muted small" id="photo-viewer-date"></p>
+        </div>
+        <button type="button" class="icon-btn" data-close-modal="photo-viewer-modal" aria-label="Kapat">✕</button>
+      </div>
+      <div class="modal-body photo-viewer-body">
+        <img id="photo-viewer-img" alt="Program fotoğrafı" />
       </div>
     </div>
   </dialog>
